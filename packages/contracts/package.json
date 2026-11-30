@@ -5,6 +5,6 @@
   "type": "module",
   "exports": "./src/index.ts",
   "dependencies": {
-    "safe-regex2": "5.1.1"
+    "safe-regex2": "5.1.2"
   }
 }
