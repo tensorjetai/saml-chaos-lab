@@ -45,7 +45,7 @@
   },
   "dependencies": {
     "@fastify/rate-limit": "11.3.0",
-    "@peculiar/x509": "2.0.0",
+    "@peculiar/x509": "2.2.0",
     "@playwright/test": "1.65.1",
     "@xmldom/xmldom": "0.9.12",
     "fast-xml-parser": "5.12.1",
