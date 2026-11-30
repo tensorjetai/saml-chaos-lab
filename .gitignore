@@ -5,3 +5,6 @@ coverage/
 .env.*
 *.tsbuildinfo
 .DS_Store
+
+# Local Serena/LSP tool state
+.serena/
