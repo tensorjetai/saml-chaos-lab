@@ -2,3 +2,6 @@ pnpm-lock.yaml
 dist/
 coverage/
 node_modules/
+
+# Dependabot rewrites its own config with double quotes, which conflicts with singleQuote.
+.github/dependabot.yml
