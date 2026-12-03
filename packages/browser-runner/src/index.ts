@@ -117,6 +117,7 @@ export interface ObservationOptions {
   timeoutMs: number;
   spoofedIdentityToken?: string;
   strictReject?: boolean;
+  ignoreHTTPSErrors?: boolean;
 }
 
 export interface BrowserObservation {
@@ -404,6 +405,7 @@ export async function createPlaywrightSession(options: {
   pinnedAddresses?: ReadonlyMap<string, readonly string[]>;
   headless?: boolean;
   navigationBudget?: number;
+  ignoreHTTPSErrors?: boolean;
 }): Promise<BrowserSession> {
   const { chromium } = await import("@playwright/test");
   const navigationBudget = options.navigationBudget ?? 10;
@@ -445,7 +447,7 @@ export async function createPlaywrightSession(options: {
   };
   const context = await browser
     .newContext({
-      ignoreHTTPSErrors: false,
+      ignoreHTTPSErrors: Boolean(options.ignoreHTTPSErrors),
       acceptDownloads: false,
       serviceWorkers: "block",
       bypassCSP: true,
@@ -562,6 +564,9 @@ export async function runWithPlaywright(options: ObservationOptions): Promise<Br
     ...(options.allowedOrigins ? { allowedOrigins: options.allowedOrigins } : {}),
     ...(options.authorizeRequest ? { authorizeRequest: options.authorizeRequest } : {}),
     ...(options.pinnedAddresses ? { pinnedAddresses: options.pinnedAddresses } : {}),
+    ...(options.ignoreHTTPSErrors === undefined
+      ? {}
+      : { ignoreHTTPSErrors: options.ignoreHTTPSErrors }),
   });
   const abort = () => void session.close().catch(() => undefined);
   options.signal?.addEventListener("abort", abort, { once: true });
@@ -610,7 +615,10 @@ export async function runReplayWithPlaywright(
   options.signal?.addEventListener("abort", abort, { once: true });
   try {
     options.signal?.throwIfAborted();
-    const context = await browser.newContext({ serviceWorkers: "block" });
+    const context = await browser.newContext({
+      ignoreHTTPSErrors: Boolean(options.ignoreHTTPSErrors),
+      serviceWorkers: "block",
+    });
     const page = await context.newPage();
     await context.route("**/*", async (route) => {
       const request = route.request();

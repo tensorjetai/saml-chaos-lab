@@ -68,13 +68,14 @@ Standard integration suites only verify that a valid signed login redirects to `
 Generates an ephemeral current and next X.509 certificate pair, reserves a local ephemeral port on `127.0.0.1`, writes runner state under `--state-dir` (mode `0600`), and outputs standard IdP `EntityDescriptor` XML for your Service Provider configuration.
 
 ```bash
-npx saml-chaos-lab metadata --out ./idp-metadata.xml
+npx saml-chaos-lab metadata --out ./idp-metadata.xml --port 4100
 ```
 
-| Option              | Required | Default              | Description                                                                  |
-| :------------------ | :------- | :------------------- | :--------------------------------------------------------------------------- |
-| `--out <file>`      | No       | `./idp-metadata.xml` | Destination file path for generated SAML 2.0 IdP metadata XML.               |
-| `--state-dir <dir>` | No       | `.saml-chaos-lab`    | Directory where ephemeral port and signing state (`runner.json`) are stored. |
+| Option              | Required | Default              | Description                                                                     |
+| :------------------ | :------- | :------------------- | :------------------------------------------------------------------------------ |
+| `--out <file>`      | No       | `./idp-metadata.xml` | Destination file path for generated SAML 2.0 IdP metadata XML.                  |
+| `--state-dir <dir>` | No       | `.saml-chaos-lab`    | Directory where ephemeral port and signing state (`runner.json`) are stored.    |
+| `--port <port>`     | No       | Ephemeral            | Fixed local port (`1..65535`) for the ephemeral IdP instead of a reserved port. |
 
 ### 2. `saml-chaos-lab test`
 
@@ -90,17 +91,23 @@ npx saml-chaos-lab test \
   --fail-on high
 ```
 
-| Option                    | Required | Default                                   | Description                                                                      |
-| :------------------------ | :------- | :---------------------------------------- | :------------------------------------------------------------------------------- |
-| `--login-url <url>`       | **Yes**  | —                                         | SP login entry URL that initiates SAML `AuthnRequest` redirects.                 |
-| `--acs-url <url>`         | **Yes**  | —                                         | SP Assertion Consumer Service endpoint expecting `POST` SAML responses.          |
-| `--sp-entity-id <id>`     | **Yes**  | —                                         | Expected Service Provider `EntityID` / Audience URI.                             |
-| `--success-url <pattern>` | **Yes**  | —                                         | Regular expression matching the post-login authenticated URL (evaluated safely). |
-| `--dom-selector <css>`    | No       | —                                         | Optional CSS selector required to appear after a successful login.               |
-| `--failure-url <pattern>` | No       | <code>/\/saml\/error(?:\?&#124;$)/</code> | Regular expression matching explicit SP SSO rejection URLs.                      |
-| `--sign-mode <mode>`      | No       | `assertion`                               | Signed XML scope: `assertion`, `response`, or `both`.                            |
-| `--fail-on <level>`       | No       | `high`                                    | Exit with code `1` if any failed scenario meets `high` or `critical`.            |
-| `--state-dir <dir>`       | No       | `.saml-chaos-lab`                         | State directory created by `saml-chaos-lab metadata`.                            |
+| Option                    | Required | Default                                                  | Description                                                                                                                                        |
+| :------------------------ | :------- | :------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--login-url <url>`       | **Yes**  | —                                                        | SP login entry URL that initiates SAML `AuthnRequest` redirects.                                                                                   |
+| `--acs-url <url>`         | **Yes**  | —                                                        | SP Assertion Consumer Service endpoint expecting `POST` SAML responses.                                                                            |
+| `--sp-entity-id <id>`     | **Yes**  | —                                                        | Expected Service Provider `EntityID` / Audience URI.                                                                                               |
+| `--success-url <pattern>` | **Yes**  | —                                                        | Regular expression matching the post-login authenticated URL (evaluated safely).                                                                   |
+| `--dom-selector <css>`    | No       | —                                                        | Optional CSS selector required to appear after a successful login.                                                                                 |
+| `--failure-url <pattern>` | No       | <code>/\/saml\/error(?:\?&#124;$)/</code>                | Regular expression matching explicit SP SSO rejection URLs.                                                                                        |
+| `--sign-mode <mode>`      | No       | `assertion`                                              | Signed XML scope: `assertion`, `response`, or `both`.                                                                                              |
+| `--fail-on <level>`       | No       | `high`                                                   | Exit with code `1` if any failed scenario meets `high` or `critical`.                                                                              |
+| `--state-dir <dir>`       | No       | `.saml-chaos-lab`                                        | State directory created by `saml-chaos-lab metadata`.                                                                                              |
+| `--name-id <value>`       | No       | `synthetic-user@invalid.example`                         | `NameID` value issued in test assertions.                                                                                                          |
+| `--name-id-format <uri>`  | No       | `urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress` | `NameID` `Format` URI issued in test assertions.                                                                                                   |
+| `--attr <key=value>`      | No       | `role=saml-chaos-lab`                                    | Assertion attribute; repeat the flag for multiple values per key.                                                                                  |
+| `--ignore-https-errors`   | No       | Disabled (fail closed)                                   | Accept self-signed or invalid TLS certificates on the tested SP.                                                                                   |
+| `--timeout <ms>`          | No       | `30000`                                                  | Per-scenario browser step timeout (`1000..120000` ms).                                                                                             |
+| `--config <file>`         | No       | —                                                        | JSON file with default option values (`port`/`timeout` accept strings or integers; unknown keys fail fast); explicit CLI flags always override it. |
 
 ### Exit Codes
 
@@ -150,7 +157,7 @@ jobs:
           node-version: 22
 
       - name: Install Playwright Chromium
-        run: npx --yes playwright@1.61.1 install --with-deps chromium
+        run: npx --yes playwright@1.65.1 install --with-deps chromium
 
       - name: Provision IdP Metadata & Start Test SP
         run: |
@@ -167,7 +174,22 @@ jobs:
             --fail-on high
 ```
 
-Prefer running without installing Chromium on the host? Use the Apache-2.0 [`Dockerfile.runner`](https://github.com/tensorjetai/saml-chaos-lab/blob/main/Dockerfile.runner) or composite GitHub Action from the source repository.
+Prefer running without installing Chromium on the host? Use the Apache-2.0 [`Dockerfile.runner`](https://github.com/tensorjetai/saml-chaos-lab/blob/main/Dockerfile.runner) or composite GitHub Action from the source repository. With a mounted workspace volume, run the two commands in sequence so `metadata` state persists for `test`:
+
+```bash
+docker build -f Dockerfile.runner . -t saml-chaos-lab-runner
+
+docker run --rm -v "$PWD:/workspace" -w /workspace \
+  saml-chaos-lab-runner metadata --out ./idp-metadata.xml --state-dir ./.saml-chaos-lab
+
+docker run --rm -v "$PWD:/workspace" -w /workspace \
+  saml-chaos-lab-runner test \
+    --login-url http://127.0.0.1:4000/sso/login \
+    --acs-url http://127.0.0.1:4000/saml/acs \
+    --sp-entity-id urn:example:staging-sp \
+    --success-url "^http://127\\.0\\.0\\.1:4000/app$" \
+    --state-dir ./.saml-chaos-lab
+```
 
 ---
 
@@ -196,7 +218,7 @@ docker pull registry.tensorjetai.com/saml-chaos-lab-commercial:0.1.3
 ## Safety Model & Limitations
 
 - **Authorized Staging Targets Only**: Run SAML Chaos Lab solely against local or staging Service Providers you own or have explicit written permission to test. Never run fault-injection tests against production SSO endpoints.
-- **Synthetic Identity Only**: All assertions issue a fixed synthetic principal (`synthetic-user@invalid.example`), never real workforce credentials.
+- **Synthetic Identity Only**: Assertions issue a synthetic principal (default `synthetic-user@invalid.example`, overridable via `--name-id` / `--attr`), never real workforce credentials.
 - **Zero-Egress Runtime**: The CLI and its ephemeral IdP run 100% locally with zero telemetry or target data sent to TensorJet servers.
 - **Network & Origin Guardrails**: Target URLs are pre-resolved and pinned against unexpected DNS rebinding, and browser requests are restricted to configured origins.
 - **Evidence, Not Certification**: Passing baseline checks provides deterministic regression evidence against tested scenarios, not an exhaustive security certification or formal audit across all possible SP parsers.

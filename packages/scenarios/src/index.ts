@@ -145,6 +145,25 @@ export interface RenderedScenario extends GeneratedResponse {
   relayState?: string;
 }
 
+const NAME_ID_ELEMENT = /(<saml:NameID\b[^>]*>)([\s\S]*?)(<\/saml:NameID>)/;
+
+/**
+ * Replace only the text content of the signed `<saml:NameID>` element so
+ * post-signature tampering works for XML-escaped, substring-colliding, or
+ * already-tampered NameID values.
+ */
+function tamperNameId(xml: string, nameId: string): string {
+  const replacement =
+    nameId === "tampered-user@invalid.example"
+      ? "tampered-alt@invalid.example"
+      : "tampered-user@invalid.example";
+  if (!NAME_ID_ELEMENT.test(xml)) throw new Error("nameid_element_missing_for_tamper");
+  return xml.replace(
+    NAME_ID_ELEMENT,
+    (_match, open: string, _inner: string, close: string) => `${open}${replacement}${close}`,
+  );
+}
+
 export function renderScenario(
   id: string,
   base: ResponsePlan,
@@ -153,9 +172,7 @@ export function renderScenario(
   const built = buildScenarioPlan(id, base, certificates);
   const generated = generateResponse(built.plan);
   const xml =
-    built.postSign === "tamper"
-      ? generated.xml.replace(base.nameId, "tampered-user@invalid.example")
-      : generated.xml;
+    built.postSign === "tamper" ? tamperNameId(generated.xml, base.nameId) : generated.xml;
   return {
     ...generated,
     xml,

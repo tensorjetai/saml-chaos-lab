@@ -17,14 +17,20 @@ Because `saml-chaos-lab` drives real Chromium redirects, HTTP POST bindings, and
 
 ```bash
 npx playwright install chromium
-npx saml-chaos-lab metadata --out ./idp-metadata.xml
+npx saml-chaos-lab metadata --out ./idp-metadata.xml --port 4100
 npx saml-chaos-lab test \
   --login-url http://127.0.0.1:4000/sso/login \
   --acs-url http://127.0.0.1:4000/saml/acs \
   --sp-entity-id urn:example:staging-sp \
   --success-url "^http://127\\.0\\.0\\.1:4000/app$" \
+  --name-id synthetic-user@invalid.example \
+  --name-id-format urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress \
+  --attr role=saml-chaos-lab --attr team=platform \
+  --timeout 30000 \
   --fail-on high
 ```
+
+Use `--ignore-https-errors` when the tested SP uses a self-signed certificate, and `--config <file>` to load JSON defaults that explicit CLI flags override.
 
 See the full CLI flag reference, CI workflow example, and scenario catalog in [`packages/cli/README.md`](packages/cli/README.md).
 

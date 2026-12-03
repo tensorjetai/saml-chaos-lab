@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { XMLValidator } from "fast-xml-parser";
 import {
   generateResponse,
   generateSigningMaterial,
@@ -47,5 +48,38 @@ describe("XML signature known-answer behavior", () => {
     expect(() => parseSignMode("invalid")).toThrow("invalid_sign_mode");
     expect(parseFailureUrls("/auth/failed$")[0]!.test("/auth/failed")).toBe(true);
     expect(() => parseFailureUrls("[unclosed")).toThrow("invalid_failure_url_pattern");
+  });
+
+  it("renders a custom StatusCode and omits Conditions while keeping the signed XML verifiable", () => {
+    const signing = generateSigningMaterial();
+    const basePlan = {
+      issuer: "https://idp.test/metadata",
+      requestId: "_req",
+      destination: "https://sp.test/acs",
+      audience: "urn:sp",
+      nameId: "user@test.example",
+      nameIdFormat: "urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress",
+      attributes: {},
+      signing,
+    };
+    const failure = generateResponse({
+      ...basePlan,
+      statusCode: "urn:oasis:names:tc:SAML:2.0:status:Responder",
+    });
+    expect(failure.xml).toContain(
+      '<samlp:StatusCode Value="urn:oasis:names:tc:SAML:2.0:status:Responder"/>',
+    );
+    expect(XMLValidator.validate(failure.xml)).toBe(true);
+    expect(verifyXmlSignature(failure.xml, signing.certificate)).toBe(true);
+
+    const omitted = generateResponse({ ...basePlan, omitConditions: true });
+    expect(omitted.xml).not.toContain("<saml:Conditions");
+    expect(omitted.xml).not.toContain("<saml:AudienceRestriction");
+    expect(XMLValidator.validate(omitted.xml)).toBe(true);
+    expect(verifyXmlSignature(omitted.xml, signing.certificate)).toBe(true);
+
+    const included = generateResponse({ ...basePlan, omitConditions: false });
+    expect(included.xml).toContain("<saml:Conditions");
+    expect(verifyXmlSignature(included.xml, signing.certificate)).toBe(true);
   });
 });

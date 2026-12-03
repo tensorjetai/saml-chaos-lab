@@ -46,6 +46,25 @@ describe("open-core baseline scenario catalog", () => {
     expect(verifyXmlSignature(tampered.xml, current.certificate)).toBe(false);
   });
 
+  it("tamper the signed NameID content for special-character, substring-colliding, and already-tampered values", () => {
+    const tamperCases = [
+      "user+a&b@sp.example",
+      "local",
+      "tampered-user@invalid.example",
+      '<weird>&"quote"@sp.example',
+    ];
+    for (const nameId of tamperCases) {
+      const tampered = renderScenario("SAML-SIG-001", { ...base, nameId }, { current, next });
+      expect(verifyXmlSignature(tampered.xml, current.certificate)).toBe(false);
+      const expected =
+        nameId === "tampered-user@invalid.example"
+          ? "tampered-alt@invalid.example"
+          : "tampered-user@invalid.example";
+      expect(tampered.xml).toContain(`>${expected}</saml:NameID>`);
+      expect(tampered.xml).not.toContain(`>${nameId}</saml:NameID>`);
+    }
+  });
+
   it("expires TIME-001 beyond the documented two-minute clock-skew boundary", () => {
     const built = buildScenarioPlan("SAML-TIME-001", base, { current, next });
     expect(built.plan.conditionsNotOnOrAfter?.getTime()).toBeLessThanOrEqual(

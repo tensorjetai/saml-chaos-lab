@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/playwright:v1.61.1-noble AS build
+FROM mcr.microsoft.com/playwright:v1.65.1-noble AS build
 
 WORKDIR /workspace
 RUN corepack enable
@@ -10,7 +10,7 @@ RUN pnpm install --frozen-lockfile \
   && pnpm --filter saml-chaos-lab build \
   && pnpm --filter saml-chaos-lab deploy --prod --legacy /runner
 
-FROM mcr.microsoft.com/playwright:v1.61.1-noble AS runner
+FROM mcr.microsoft.com/playwright:v1.65.1-noble AS runner
 WORKDIR /app
 RUN chown pwuser:pwuser /app
 COPY --from=build --chown=pwuser:pwuser /runner ./

@@ -17,6 +17,35 @@ inputs:
     description: Fail when a high or critical finding meets this threshold
     required: false
     default: high
+  dom-selector:
+    description: Optional CSS selector required to appear after a successful login
+    required: false
+  failure-url:
+    description: Regular expression matching explicit SP SSO rejection URLs
+    required: false
+  sign-mode:
+    description: Signed XML scope (assertion, response, or both)
+    required: false
+    default: assertion
+  name-id:
+    description: NameID value issued in test assertions
+    required: false
+  name-id-format:
+    description: NameID Format URI issued in test assertions
+    required: false
+  ignore-https-errors:
+    description: Accept self-signed or invalid TLS certificates on the tested SP
+    required: false
+    default: "false"
+  timeout:
+    description: Per-scenario browser step timeout in milliseconds
+    required: false
+  state-dir:
+    description: State directory created by saml-chaos-lab metadata
+    required: false
+  config:
+    description: Path (relative to the workspace) to a JSON config file with default option values
+    required: false
 runs:
   using: composite
   steps:
@@ -31,8 +60,28 @@ runs:
         INPUT_SP_ENTITY_ID: ${{ inputs.sp-entity-id }}
         INPUT_SUCCESS_URL: ${{ inputs.success-url }}
         INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_DOM_SELECTOR: ${{ inputs.dom-selector }}
+        INPUT_FAILURE_URL: ${{ inputs.failure-url }}
+        INPUT_SIGN_MODE: ${{ inputs.sign-mode }}
+        INPUT_NAME_ID: ${{ inputs.name-id }}
+        INPUT_NAME_ID_FORMAT: ${{ inputs.name-id-format }}
+        INPUT_IGNORE_HTTPS_ERRORS: ${{ inputs.ignore-https-errors }}
+        INPUT_TIMEOUT: ${{ inputs.timeout }}
+        INPUT_STATE_DIR: ${{ inputs.state-dir }}
+        INPUT_CONFIG: ${{ inputs.config }}
       run: |
         set -euo pipefail
+        EXTRA_ARGS=()
+        if [ -n "$INPUT_DOM_SELECTOR" ]; then EXTRA_ARGS+=(--dom-selector "$INPUT_DOM_SELECTOR"); fi
+        if [ -n "$INPUT_FAILURE_URL" ]; then EXTRA_ARGS+=(--failure-url "$INPUT_FAILURE_URL"); fi
+        if [ -n "$INPUT_SIGN_MODE" ]; then EXTRA_ARGS+=(--sign-mode "$INPUT_SIGN_MODE"); fi
+        if [ -n "$INPUT_NAME_ID" ]; then EXTRA_ARGS+=(--name-id "$INPUT_NAME_ID"); fi
+        if [ -n "$INPUT_NAME_ID_FORMAT" ]; then
+          EXTRA_ARGS+=(--name-id-format "$INPUT_NAME_ID_FORMAT");
+        fi
+        if [ "$INPUT_IGNORE_HTTPS_ERRORS" = "true" ]; then EXTRA_ARGS+=(--ignore-https-errors); fi
+        if [ -n "$INPUT_TIMEOUT" ]; then EXTRA_ARGS+=(--timeout "$INPUT_TIMEOUT"); fi
+        if [ -n "$INPUT_CONFIG" ]; then EXTRA_ARGS+=(--config "$INPUT_CONFIG"); fi
         docker run --rm \
           --user "$(id -u):$(id -g)" \
           --network host \
@@ -40,10 +89,12 @@ runs:
           -v "$GITHUB_STEP_SUMMARY:$GITHUB_STEP_SUMMARY" \
           -e HOME=/tmp \
           -e GITHUB_STEP_SUMMARY \
+          -w /workspace \
           saml-chaos-lab-runner test \
             --login-url "$INPUT_LOGIN_URL" \
             --acs-url "$INPUT_ACS_URL" \
             --sp-entity-id "$INPUT_SP_ENTITY_ID" \
             --success-url "$INPUT_SUCCESS_URL" \
             --fail-on "$INPUT_FAIL_ON" \
-            --state-dir /workspace/.saml-chaos-lab
+            ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"} \
+            --state-dir "${INPUT_STATE_DIR:-/workspace/.saml-chaos-lab}"

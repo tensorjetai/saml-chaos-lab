@@ -19,6 +19,8 @@ export interface FixtureConfig {
     ssoUrl: string;
     trustedCertificates: () => Promise<string[]>;
   }>;
+  onSamlResponse?: (xml: string) => void;
+  https?: { key: string | Buffer; cert: string | Buffer };
 }
 
 interface PendingRequest {
@@ -40,7 +42,11 @@ function fail(reply: {
 }
 
 export function buildFixtureSp(config: FixtureConfig) {
-  const app = Fastify({ logger: false, bodyLimit: 768 * 1024 });
+  const app = Fastify({
+    logger: false,
+    bodyLimit: 768 * 1024,
+    ...(config.https ? { https: config.https } : {}),
+  });
   const pending = new Map<string, PendingRequest>();
   const replay = new Map<string, number>();
   const now = config.now ?? (() => new Date());
@@ -98,6 +104,7 @@ export function buildFixtureSp(config: FixtureConfig) {
       const raw = Buffer.from(encoded, "base64");
       if (raw.length > 512 * 1024) return fail(reply);
       const xml = raw.toString("utf8");
+      config.onSamlResponse?.(xml);
       if (/<!DOCTYPE|<!ENTITY/i.test(xml) || XMLValidator.validate(xml) !== true)
         return fail(reply);
       const document = new DOMParser().parseFromString(xml, "application/xml");

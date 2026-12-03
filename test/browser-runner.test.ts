@@ -1,6 +1,9 @@
+import "reflect-metadata";
 import { describe, expect, it, vi } from "vitest";
 import { randomBytes } from "node:crypto";
 import { createServer as createHttpServer, request } from "node:http";
+import { createServer as createHttpsServer } from "node:https";
+import { PemConverter, X509CertificateGenerator, cryptoProvider } from "@peculiar/x509";
 import { createPinnedProxy } from "../packages/browser-runner/src/pinned-proxy.js";
 import {
   ActivationService,
@@ -11,6 +14,7 @@ import {
   renderReplayFormHtml,
   replayWasRejected,
   requestAllowed,
+  runReplayWithPlaywright,
   runWithPlaywright,
   sanitizeObservedUrl,
   shouldCaptureSamlPost,
@@ -486,4 +490,77 @@ describe("browser outcome observation", () => {
       }
     },
   );
+
+  it("fails closed on an untrusted TLS certificate unless ignoreHTTPSErrors is enabled", async () => {
+    cryptoProvider.set(globalThis.crypto as unknown as Crypto);
+    const keys = (await globalThis.crypto.subtle.generateKey(
+      {
+        name: "RSASSA-PKCS1-v1_5",
+        modulusLength: 2048,
+        publicExponent: new Uint8Array([1, 0, 1]),
+        hash: "SHA-256",
+      },
+      true,
+      ["sign", "verify"],
+    )) as CryptoKeyPair;
+    const certificate = await X509CertificateGenerator.createSelfSigned(
+      {
+        serialNumber: randomBytes(16).toString("hex"),
+        name: "CN=127.0.0.1",
+        notBefore: new Date(Date.now() - 60_000),
+        notAfter: new Date(Date.now() + 3_600_000),
+        signingAlgorithm: { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+        keys,
+      },
+      globalThis.crypto as unknown as Crypto,
+    );
+    const pkcs8 = await globalThis.crypto.subtle.exportKey("pkcs8", keys.privateKey);
+    const server = createHttpsServer(
+      {
+        key: PemConverter.encode(pkcs8, "PRIVATE KEY"),
+        cert: certificate.toString("pem"),
+      },
+      (req, res) => {
+        res.writeHead(200, { "content-type": "text/html" });
+        res.end("<!doctype html><html><body>ok</body></html>");
+      },
+    );
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
+    const address = server.address();
+    if (!address || typeof address === "string") throw new Error("tls_server_port_unavailable");
+    const port = address.port;
+    const base = {
+      activationUrl: `https://127.0.0.1:${port}/activate`,
+      loginUrl: `https://127.0.0.1:${port}/login`,
+      allowedHosts: ["127.0.0.1"],
+      allowedOrigins: [`https://127.0.0.1:${port}`],
+      pinnedAddresses: new Map([["127.0.0.1", ["127.0.0.1"]]]),
+      successUrl: /^https:\/\/127\.0\.0\.1:\d+\/login$/,
+      timeoutMs: 10_000,
+    };
+    try {
+      const failClosed = await runWithPlaywright(base);
+      expect(failClosed.outcome).toBe("error");
+      expect(failClosed.signal).toBe("browser_error");
+
+      const ignored = await runWithPlaywright({ ...base, ignoreHTTPSErrors: true });
+      expect(ignored.outcome).toBe("success");
+      expect(ignored.signal).toBe("success_signal");
+
+      const replayBase = { ...base, acsUrl: `https://127.0.0.1:${port}/saml/acs` };
+      const replayFailClosed = await runReplayWithPlaywright(replayBase);
+      expect(replayFailClosed.outcome).toBe("error");
+      expect(replayFailClosed.signal).toBe("browser_error");
+
+      const replayIgnored = await runReplayWithPlaywright({
+        ...replayBase,
+        ignoreHTTPSErrors: true,
+      });
+      expect(replayIgnored.outcome).toBe("inconclusive");
+      expect(replayIgnored.signal).toBe("replay_first_submission_unobserved");
+    } finally {
+      server.closeAllConnections();
+      server.close();
+    }
+  }, 60_000);
 });
