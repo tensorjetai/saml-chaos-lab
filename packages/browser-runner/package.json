@@ -4,6 +4,6 @@
   "type": "module",
   "exports": "./src/index.ts",
   "dependencies": {
-    "@playwright/test": "1.65.1"
+    "@playwright/test": "1.65.2"
   }
 }
