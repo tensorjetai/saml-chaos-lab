@@ -2,6 +2,19 @@
 
 All notable changes to SAML Chaos Lab are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.4] - 2026-12-10
+
+### Added
+
+- SP identity, TLS, port, and config CLI flags for the browser runner
+  (`saml-chaos-lab test --sp-entity-id`, TLS/profile controls, `--port`).
+- Launch documentation: SECURITY.md, CHANGELOG.md, CONTRIBUTING.md.
+
+### Changed
+
+- SAML-SIG-001 hardened against the abuse-corpus variants found in review.
+- Dependabot grouping + Prettier ignores for CI-managed files.
+
 ## [0.1.3] - 2026-11-18
 
 ### Fixed
