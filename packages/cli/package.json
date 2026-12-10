@@ -46,11 +46,11 @@
   "dependencies": {
     "@fastify/rate-limit": "11.3.0",
     "@peculiar/x509": "2.2.0",
-    "@playwright/test": "1.65.1",
+    "@playwright/test": "1.65.2",
     "@xmldom/xmldom": "0.9.12",
     "fast-xml-parser": "5.12.1",
     "fastify": "5.12.8",
-    "jose": "6.2.18",
+    "jose": "6.3.0",
     "reflect-metadata": "0.2.2",
     "safe-regex2": "5.1.2",
     "xml-crypto": "6.4.0",

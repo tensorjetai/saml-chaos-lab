@@ -26,7 +26,7 @@
     "@xmldom/xmldom": "0.9.12",
     "fast-xml-parser": "5.12.1",
     "fastify": "5.12.8",
-    "jose": "6.2.18",
+    "jose": "6.3.0",
     "pino": "10.4.0",
     "reflect-metadata": "0.2.2",
     "tsx": "4.23.15",
@@ -35,9 +35,9 @@
   },
   "devDependencies": {
     "@node-saml/node-saml": "5.2.0",
-    "@playwright/test": "1.65.1",
+    "@playwright/test": "1.65.2",
     "@types/node": "26.6.11",
-    "prettier": "3.10.1",
+    "prettier": "3.10.2",
     "samlify": "2.15.1",
     "typescript": "7.0.2",
     "vitest": "4.1.10"
