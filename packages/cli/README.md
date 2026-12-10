@@ -161,12 +161,12 @@ jobs:
 
       - name: Provision IdP Metadata & Start Test SP
         run: |
-          npx --yes saml-chaos-lab@0.1.4 metadata --out ./idp-metadata.xml
+          npx --yes saml-chaos-lab@0.2.0 metadata --out ./idp-metadata.xml
           # Start your SP configured with ./idp-metadata.xml in the background
 
       - name: Run Baseline SAML Security Checks
         run: |
-          npx --yes saml-chaos-lab@0.1.4 test \
+          npx --yes saml-chaos-lab@0.2.0 test \
             --login-url http://127.0.0.1:4000/sso/login \
             --acs-url http://127.0.0.1:4000/saml/acs \
             --sp-entity-id urn:example:staging-sp \
