@@ -1,8 +1,10 @@
 FROM mcr.microsoft.com/playwright:v1.65.1-noble AS build
 
 WORKDIR /workspace
-RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json vitest.config.ts ./
+# The playwright noble image no longer ships corepack (Node 25+ dropped it), so
+# `corepack enable` dies with exit 127. Install the pnpm pinned by packageManager.
+RUN npm install -g pnpm@$(node -p "require('./package.json').packageManager.split('@')[1]")
 COPY apps/idp ./apps/idp
 COPY packages ./packages
 COPY fixtures ./fixtures
