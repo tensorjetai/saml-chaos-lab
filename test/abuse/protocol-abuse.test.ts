@@ -1,4 +1,5 @@
 import { deflateRawSync } from "node:zlib";
+import { randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import { describe, expect, it } from "vitest";
 import { parseRedirectAuthnRequest } from "@saml-chaos/saml-core";
@@ -30,6 +31,51 @@ describe("protocol abuse boundary", () => {
         binding,
       ),
     ).toThrow("invalid_compression");
+  });
+
+  it("fails closed across the redirect binding parse ladder", () => {
+    const base = `<samlp:AuthnRequest xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" ID="_r" Version="2.0" Destination="${binding.expectedDestination}" AssertionConsumerServiceURL="${binding.verifiedAcsUrl}"><saml:Issuer xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion">${binding.expectedEntityId}</saml:Issuer></samlp:AuthnRequest>`;
+    // Mixed-case DOCTYPE/ENTITY declarations are rejected case-insensitively,
+    // so billion-laughs style expansion never reaches the XML parser.
+    expect(() =>
+      parseRedirectAuthnRequest(
+        encode(
+          `<!dOcTyPe lolz [<!eNTity lol "lol"><!eNTity lol2 "&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;">]><samlp:AuthnRequest xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" ID="_r" Version="2.0">&lol2;</samlp:AuthnRequest>`,
+        ),
+        "",
+        binding,
+      ),
+    ).toThrow("xml_declaration_forbidden");
+    // A well-formed SAML message of the wrong element type is still refused.
+    expect(() =>
+      parseRedirectAuthnRequest(
+        encode(base.replaceAll("AuthnRequest", "LogoutRequest")),
+        "",
+        binding,
+      ),
+    ).toThrow("invalid_root");
+    // Truncated markup must fail well-formedness before any SAML parsing.
+    expect(() =>
+      parseRedirectAuthnRequest(
+        encode(
+          `<samlp:AuthnRequest xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" ID="_r" Version="2.0"><saml:Issuer`,
+        ),
+        "",
+        binding,
+      ),
+    ).toThrow("malformed_xml");
+    // Payloads without a structurally valid base64 envelope are refused.
+    expect(() => parseRedirectAuthnRequest("not base64!!", "", binding)).toThrow("invalid_base64");
+    // Compressed size is bounded before decompression work is scheduled.
+    expect(() =>
+      parseRedirectAuthnRequest(
+        encode(
+          `<samlp:AuthnRequest xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" ID="_r" Version="2.0" Destination="${binding.expectedDestination}" AssertionConsumerServiceURL="${binding.verifiedAcsUrl}"><saml:Issuer xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion">${binding.expectedEntityId}</saml:Issuer><Padding>${randomBytes(4096).toString("base64")}</Padding></samlp:AuthnRequest>`,
+        ),
+        "",
+        binding,
+      ),
+    ).toThrow("request_too_large");
   });
 
   it("blocks alternate IP encodings and IPv4-mapped loopback", () => {

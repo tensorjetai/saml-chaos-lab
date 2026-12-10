@@ -29,12 +29,13 @@ describe("Node-SAML compatibility", () => {
       SAMLResponse: Buffer.from(response.xml).toString("base64"),
     });
     expect(valid.profile?.nameID).toBe("synthetic@invalid.example");
+    const tampered = response.xml.replace("synthetic@invalid.example", "tampered@invalid.example");
+    expect(tampered).not.toBe(response.xml);
+    expect(tampered).toContain(">tampered@invalid.example</saml:NameID>");
     await expect(
       validator.validatePostResponseAsync({
-        SAMLResponse: Buffer.from(
-          response.xml.replace("synthetic@invalid.example", "tampered@invalid.example"),
-        ).toString("base64"),
+        SAMLResponse: Buffer.from(tampered).toString("base64"),
       }),
-    ).rejects.toThrow();
+    ).rejects.toThrow(/invalid signature/i);
   });
 });

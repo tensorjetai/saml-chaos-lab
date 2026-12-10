@@ -54,14 +54,13 @@ describe("Samlify compatibility", () => {
       body: { SAMLResponse: Buffer.from(response.xml).toString("base64") },
     });
     expect(valid.extract.nameID).toBe("synthetic@invalid.example");
+    const tampered = response.xml.replace("synthetic@invalid.example", "tampered@invalid.example");
+    expect(tampered).not.toBe(response.xml);
+    expect(tampered).toContain(">tampered@invalid.example</saml:NameID>");
     await expect(
       sp.parseLoginResponse(idp, "post", {
-        body: {
-          SAMLResponse: Buffer.from(
-            response.xml.replace("synthetic@invalid.example", "tampered@invalid.example"),
-          ).toString("base64"),
-        },
+        body: { SAMLResponse: Buffer.from(tampered).toString("base64") },
       }),
-    ).rejects.toThrow();
+    ).rejects.toThrow(/FAILED_TO_VERIFY_SIGNATURE/);
   });
 });

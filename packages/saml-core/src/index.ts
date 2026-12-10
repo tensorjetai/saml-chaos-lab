@@ -191,13 +191,22 @@ export function signXml(
 export function verifyXmlSignature(xml: string, certificate: string): boolean {
   try {
     const document = new DOMParser().parseFromString(xml, "application/xml");
-    const node = document
-      .getElementsByTagNameNS("http://www.w3.org/2000/09/xmldsig#", "Signature")
-      .item(0);
-    if (!node) return false;
-    const verifier = new SignedXml({ publicCert: certificate });
-    verifier.loadSignature(node as unknown as Parameters<typeof verifier.loadSignature>[0]);
-    return verifier.checkSignature(xml);
+    const signatures = document.getElementsByTagNameNS(
+      "http://www.w3.org/2000/09/xmldsig#",
+      "Signature",
+    );
+    if (!signatures || signatures.length === 0) return false;
+    // Every Signature element must validate against the trusted certificate.
+    // Checking only the first one silently accepts multi-signature documents
+    // (e.g. assertion + response signatures) whose later signatures are broken.
+    for (let index = 0; index < signatures.length; index += 1) {
+      const node = signatures.item(index);
+      if (!node) return false;
+      const verifier = new SignedXml({ publicCert: certificate });
+      verifier.loadSignature(node as unknown as Parameters<typeof verifier.loadSignature>[0]);
+      if (!verifier.checkSignature(xml)) return false;
+    }
+    return true;
   } catch {
     return false;
   }

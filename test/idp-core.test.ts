@@ -111,6 +111,25 @@ describe("strict Redirect AuthnRequest binding", () => {
     ).toThrow("relay_state_too_large");
   });
 
+  it("fails closed for destination mismatch and missing issuer elements", () => {
+    expect(() =>
+      parseRedirectAuthnRequest(
+        redirectPayload(
+          requestXml().replace("https://idp.example/sso/p1", "https://evil.example/sso"),
+        ),
+        "",
+        config,
+      ),
+    ).toThrow("destination_mismatch");
+    expect(() =>
+      parseRedirectAuthnRequest(
+        redirectPayload(requestXml().replace(/<saml:Issuer>[\s\S]*?<\/saml:Issuer>/, "")),
+        "",
+        config,
+      ),
+    ).toThrow("missing_required_field");
+  });
+
   it("rejects AuthnRequests outside the SAML 2.0 protocol namespace and version", () => {
     const wrongNamespace = requestXml().replace(
       "urn:oasis:names:tc:SAML:2.0:protocol",

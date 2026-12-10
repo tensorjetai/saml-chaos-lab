@@ -23,6 +23,70 @@ describe("XML signature known-answer behavior", () => {
     ).toBe(false);
   });
 
+  it("rejects unsigned responses, foreign certificates, stripped signatures, and flipped SignatureValue bytes", () => {
+    const signing = generateSigningMaterial();
+    const foreign = generateSigningMaterial();
+    const basePlan = {
+      issuer: "https://idp.test/metadata",
+      requestId: "_req",
+      destination: "https://sp.test/acs",
+      audience: "urn:sp",
+      nameId: "user@test.example",
+      nameIdFormat: "urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress",
+      attributes: {},
+      signing,
+    };
+    const signed = generateResponse(basePlan);
+    expect(verifyXmlSignature(signed.xml, signing.certificate)).toBe(true);
+
+    const unsigned = generateResponse({ ...basePlan, unsigned: true });
+    expect(verifyXmlSignature(unsigned.xml, signing.certificate)).toBe(false);
+
+    expect(verifyXmlSignature(signed.xml, foreign.certificate)).toBe(false);
+
+    const stripped = signed.xml.replace(/<[\w:]*Signature\b[\s\S]*?<\/[\w:]*Signature>/, "");
+    expect(stripped).not.toBe(signed.xml);
+    expect(verifyXmlSignature(stripped, signing.certificate)).toBe(false);
+
+    const flipped = signed.xml.replace(
+      /(<[\w:]*SignatureValue>)([^<]{8})/,
+      (_match, open: string, value: string) =>
+        open + (value[0] === "A" ? "B" : "A") + value.slice(1),
+    );
+    expect(flipped).not.toBe(signed.xml);
+    expect(verifyXmlSignature(flipped, signing.certificate)).toBe(false);
+
+    const nameIdTampered = signed.xml.replace(">user@test.example<", ">evil@test.example<");
+    expect(nameIdTampered).not.toBe(signed.xml);
+    expect(verifyXmlSignature(nameIdTampered, signing.certificate)).toBe(false);
+  });
+
+  it("pins explicit validity windows into every time-bearing element and stays verifiable", () => {
+    const signing = generateSigningMaterial();
+    const basePlan = {
+      issuer: "https://idp.test/metadata",
+      requestId: "_req",
+      destination: "https://sp.test/acs",
+      audience: "urn:sp",
+      nameId: "user@test.example",
+      nameIdFormat: "urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress",
+      attributes: {},
+      signing,
+    };
+    const windowed = generateResponse({
+      ...basePlan,
+      conditionsNotBefore: new Date("2026-07-16T00:00:00Z"),
+      conditionsNotOnOrAfter: new Date("2026-07-16T00:05:00Z"),
+    });
+    expect(windowed.notBefore).toBe("2026-07-16T00:00:00.000Z");
+    expect(windowed.notOnOrAfter).toBe("2026-07-16T00:05:00.000Z");
+    expect(windowed.xml).toContain('NotBefore="2026-07-16T00:00:00.000Z"');
+    // Conditions, SubjectConfirmationData, and SessionNotOnOrAfter must all
+    // carry the pinned expiry so no consumer sees a different validity window.
+    expect(windowed.xml.match(/NotOnOrAfter="2026-07-16T00:05:00\.000Z"/g)).toHaveLength(3);
+    expect(verifyXmlSignature(windowed.xml, signing.certificate)).toBe(true);
+  });
+
   it("supports response-level and dual assertion+response signing modes", () => {
     const signing = generateSigningMaterial();
     const basePlan = {

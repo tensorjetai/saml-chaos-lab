@@ -39,6 +39,35 @@ describe("open-core baseline scenario catalog", () => {
     expect(built.mutations).toEqual([mutation]);
   });
 
+  it.each([
+    ["SAML-TIME-001", 'NotOnOrAfter="2026-07-15T23:55:00.000Z"', "2026-07-16T00:05:00.000Z"],
+    [
+      "SAML-AUD-001",
+      "<saml:Audience>urn:saml-chaos:wrong-audience</saml:Audience>",
+      "<saml:Audience>urn:sp</saml:Audience>",
+    ],
+    [
+      "SAML-DEST-001",
+      'Destination="https://invalid.example/wrong-destination"',
+      'Destination="https://sp.example/saml/acs"',
+    ],
+    [
+      "SAML-ISS-001",
+      "<saml:Issuer>https://invalid.example/wrong-issuer</saml:Issuer>",
+      "https://idp.example/metadata/p1",
+    ],
+  ])(
+    "renders %s so the mutated value reaches the signed XML and the original value is gone",
+    (id, expected, forbidden) => {
+      const rendered = renderScenario(id, base, { current, next });
+      expect(rendered.xml).toContain(expected);
+      expect(rendered.xml).not.toContain(forbidden);
+      // Pre-sign mutations must stay cryptographically valid so SPs reject on
+      // policy (time/audience/destination/issuer), not on a broken signature.
+      expect(verifyXmlSignature(rendered.xml, current.certificate)).toBe(true);
+    },
+  );
+
   it("produces valid baseline and invalid post-sign tamper mutation", () => {
     const baseline = renderScenario("SAML-BASE-001", base, { current, next });
     const tampered = renderScenario("SAML-SIG-001", base, { current, next });
