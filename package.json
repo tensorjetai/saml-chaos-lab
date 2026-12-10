@@ -39,7 +39,7 @@
     "@types/node": "26.6.11",
     "prettier": "3.10.1",
     "samlify": "2.15.1",
-    "typescript": "6.0.2",
+    "typescript": "7.0.2",
     "vitest": "4.1.10"
   }
 }
