@@ -25,7 +25,7 @@
     "@peculiar/x509": "2.2.0",
     "@xmldom/xmldom": "0.9.12",
     "fast-xml-parser": "5.12.1",
-    "fastify": "5.12.9",
+    "fastify": "5.12.10",
     "jose": "6.3.1",
     "pino": "10.4.0",
     "reflect-metadata": "0.2.2",
@@ -35,11 +35,11 @@
   },
   "devDependencies": {
     "@node-saml/node-saml": "5.2.0",
-    "@playwright/test": "1.66.0",
+    "@playwright/test": "1.66.1",
     "@types/node": "26.6.12",
-    "prettier": "3.10.2",
+    "prettier": "3.10.3",
     "samlify": "2.15.1",
-    "typescript": "7.0.2",
+    "typescript": "7.1.2",
     "vitest": "5.1.2"
   }
 }
